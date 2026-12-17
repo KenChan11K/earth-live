@@ -1,0 +1,98 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>Earth Live | Day and Night</title>
+<link rel="stylesheet" href="leaflet.css"><style>
+*{box-sizing:border-box}body{margin:0;background:#02050b;color:white;overflow:hidden;font:15px "Arial",sans-serif;user-select:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}canvas:active{cursor:grabbing}button{color:inherit;background:none;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;padding:0;min-height:42px;border-radius:6px}
+button:hover,button.on{background:#76beff22;color:#92daff}svg{width:20px;height:20px;stroke-width:1.7}
+header,footer,nav,aside,#tools,#tip{position:fixed;z-index:2}header,footer{display:flex;align-items:center;left:2.5%;right:2.5%;gap:16px;text-shadow:0 1px 6px black}header{top:22px}strong{font-size:23px;display:flex;align-items:center;gap:12px}strong svg{width:34px;height:34px;color:#83ceff}small{font-size:13px;color:#b6c6d7}
+#time{margin-left:auto;font:21px Consolas,monospace}#state{color:#64e7ba;font-size:14px}#state:before{content:"";display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;margin-right:8px}
+nav,aside,#tools{background:#0b1421da;backdrop-filter:blur(16px);border:1px solid #d0eaff24;border-radius:8px}
+nav{left:2.5%;top:48%;transform:translateY(-50%);width:202px;padding:10px}
+nav button{width:100%;justify-content:flex-start;padding:0 10px;height:clamp(42px,6vh,56px)}
+nav small{display:block;padding:10px 10px 15px;border-bottom:1px solid #ffffff1c;margin-bottom:6px}
+nav span{margin-left:auto;color:#c4d2e4;font:14px Consolas}nav svg,#status svg{width:17px;color:#ffd180}.moon{color:#a5bdff!important}
+footer{bottom:20px;background:#0b1421e8;border:1px solid #d0eaff24;padding:12px 18px;border-radius:8px}
+#play,#tools button,#close,#full{width:44px;flex:none}#play{border-radius:50%;background:#b4e3ff;color:#08233b}
+#reset{padding:0 15px;border:1px solid #ffffff36}#rail{flex:1;position:relative;margin:0 9px}
+input{display:block;width:100%;margin:0;appearance:none;background:transparent;height:27px;cursor:pointer}
+input::-webkit-slider-runnable-track{height:5px;border-radius:4px;background:linear-gradient(90deg,#46599c,#9898dd 18%,#ffb879 27%,#ffe4a1,#ffb879 73%,#9898dd 82%,#46599c)}
+input::-webkit-slider-thumb{appearance:none;width:16px;height:16px;background:white;margin-top:-6px;border-radius:50%;box-shadow:0 0 9px #fff9}
+#ticks{display:flex;justify-content:space-between;font:12px Consolas;color:#bdcce1}#read{font:20px Consolas}
+#tools{right:2.5%;bottom:116px;padding:4px}aside{right:2.5%;top:100px;width:242px;padding:20px;line-height:1.7}#close{float:right;margin:-9px}#status{display:flex;gap:8px;align-items:center;margin:14px 0;color:#ffdea5}#fact{font-size:14px;color:#d0dfef}#tip{top:48%;left:50%;transform:translateX(-50%)}
+.pin{position:absolute;top:0;left:0;transform:translate(-9px,-50%);text-shadow:0 1px 3px black,0 0 5px black;font-weight:bold;white-space:nowrap;padding-right:6px}
+.pin:before{content:"";width:10px;height:10px;background:#ffbc55;border:2px solid white;border-radius:50%;margin:2px;box-shadow:0 0 0 4px #ffb44544,0 1px 6px #000}
+.pin:hover{color:#fff1bf;background:#03091470} [hidden]{display:none!important}
+@media(max-height:680px){aside{right:90px;top:75px}header{top:8px}footer{bottom:8px}nav button{height:36px;min-height:36px}}
+@media(max-width:960px){nav{width:153px;padding:4px}nav button{padding:0 3px;font-size:13px}aside{width:185px;padding:10px}footer{gap:6px;padding:8px}#date{display:none}}
+body.regional #pins,#pins{display:block;position:fixed;inset:0;pointer-events:none;z-index:1}
+.worldPin{position:absolute;left:0;top:0;width:0;height:0;min-height:0;display:block;pointer-events:auto}
+.worldPin:before{content:'';position:absolute;left:-4px;top:-4px;width:6px;height:6px;background:#ffc264;border:1px solid white;border-radius:50%;box-shadow:0 0 4px #000}
+.worldPin span{position:absolute;left:0;top:0;white-space:nowrap;font:bold 13px/22px 'Arial';max-width:168px;text-overflow:ellipsis;overflow:hidden;padding:0 5px;color:white;text-shadow:0 1px 3px #000,0 0 5px #000,0 0 2px #000;border-radius:4px}
+.regional .worldPin span{background:#0815238a}
+.worldPin:hover span,.worldPin.chosen span{color:#ffdb88;background:#102133e6}
+.worldPin.chosen:before{box-shadow:0 0 0 4px #ffae4488}
+#cities b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#cities svg{flex:none}
+#place{overflow-wrap:anywhere;font-size:19px}
+</style>
+<canvas id="stars"></canvas><canvas id="earth"></canvas><style>
+#guide{pointer-events:none}#orbit{position:static;width:218px;height:188px;cursor:default}
+#panel{position:fixed;right:2.5%;top:92px;width:218px;text-align:center;color:#cee4fb;font-size:14px;line-height:1.9}
+#panel small{color:#94aac2;font-size:12px}
+#calendar{color-scheme:dark;color:white;border:1px solid #ffffff36;background:#101b26;border-radius:6px;padding:6px 10px;width:154px;height:36px;font:15px Consolas}
+#tools{display:grid;grid-template-columns:repeat(2,44px)}
+#sat,#side,#back,#view,#free{background:#12273c;color:#c9eaff;padding:0 12px;border:1px solid #a6d8ff40;white-space:nowrap}
+header button[id][aria-pressed=true]{background:#b4e3ff;color:#08233b}
+header button[id]:hover{border-color:#b4e3ff}
+body[data-view="free"] #panel{display:none}
+@media(max-width:1160px){header{gap:7px}#side,#sat,#back,#free{padding:0 7px}#time{font-size:16px}}
+@media(max-width:980px){header strong{display:none}#calendar{width:137px}}
+#view{margin-top:14px;width:100%}
+#map{position:fixed;inset:0;z-index:1;background:#11202c}
+#map .leaflet-bottom{bottom:118px;left:2.5%}
+#map .leaflet-tooltip{background:#101820c9;color:white;border:none;box-shadow:none;font:14px Arial}
+#map .leaflet-tooltip:before{display:none}
+#credit{position:fixed;z-index:2;bottom:104px;left:50%;transform:translateX(-50%);background:#020913b8;padding:4px 9px;font-size:11px;white-space:nowrap}
+#credit a{color:white}#back,#credit,#load,#position,.regional #sat,.regional #panel,.regional #cloud,.regional #view,.regional #pins,.regional #home,body:has(#card:not([hidden])) #panel{display:none}
+.regional #back,.regional #load:not(:empty),.regional #credit,.regional #position{display:flex}
+.regional header{background:#08121de0;padding:8px 12px;border-radius:8px}
+#load{position:fixed;z-index:3;top:100px;left:50%;transform:translateX(-50%);background:#14263a;padding:0 12px}
+#position{position:fixed;z-index:2;bottom:150px;left:2.5%;background:#0d1a28d9;padding:5px 9px;font:14px Consolas}
+@media(max-height:630px){#panel{top:61px;transform:scale(.78);transform-origin:top right}#tools{bottom:95px}}
+@media(max-width:1040px){header{gap:8px}#date{display:none}#time{font-size:16px}#panel{transform:scale(.8);transform-origin:top right}}
+#cities{max-height:min(49vh,460px);overflow:auto;scrollbar-width:thin;scrollbar-color:#506980 transparent}
+#lookup{display:flex;align-items:center;gap:6px;border-bottom:1px solid #ffffff32;padding:5px 3px 10px;color:#9fc7e6}
+#query{min-width:0;color:white;font:14px "Arial";outline-offset:1px}
+#query::placeholder{color:#adc2d5}
+.pin.compact{font-size:0;min-height:16px;z-index:0;gap:0;padding:0}
+.compact:before{width:5px;height:5px;border-width:1px;margin:5.5px;box-shadow:0 0 2px #000}
+.pin:not(.compact){z-index:1}
+#map .cityDot{background:#ffb440;border:2px solid white;border-radius:50%;box-shadow:0 0 0 4px #ffb44044,0 1px 4px #000}
+#tools button#street{width:100%;white-space:nowrap}
+#query{border:0}
+#map canvas{inset:auto}
+#tools #street{grid-column:1/3;display:none;font-size:13px;color:#b4e3ff}
+.regional #tools #street{display:flex}
+#map .leaflet-tooltip{pointer-events:none}
+header #free[aria-pressed=true],header #side[aria-pressed=true]{background:#b4e3ff;color:#08233b}
+
+nav{width:245px}nav button{font-size:14px;padding:0 6px}
+#privacy{color:#9ec9ed;font-size:13px;height:36px;min-height:36px;border-top:1px solid #ffffff20}
+dialog{color:white;background:#102137;border:1px solid #405971;border-radius:14px;padding:28px;max-width:430px;line-height:1.6}
+dialog::backdrop{background:#0009}dialog a{color:#99daff}dialog button{float:right}
+#time{font:16px Consolas,monospace;white-space:nowrap;max-width:290px;overflow:hidden}
+header{gap:10px}header strong{white-space:nowrap}#state{white-space:nowrap}
+@media(max-width:1220px){header strong{font-size:0;gap:0}header button svg{display:none}header #full svg{display:block}#time{font-size:14px}}
+@media(max-width:1000px){nav{width:192px}header strong,#full{display:none}header{gap:5px}}
+</style>
+<canvas id="guide"></canvas><div id="map" hidden></div>
+<section id="panel">Earth’s orbit · North view<canvas width="436" height="376" id="orbit"></canvas><div id="tilt"></div><div id="detail"></div><small>Sizes are not to scale</small></section>
+<div id="credit">Esri World Imagery © Esri, Vantor, Earthstar Geographics, GIS User Community</div>
+<button id="load"></button><div id="position"></div>
+<div id="pins"></div><div id="tip">Loading Earth…</div>
+<header><strong><svg class="earth" class="lucide lucide-earth" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M21.54 15H17a2 2 0 0 0-2 2v4.54" /> <path d="M7 3.34V5a3 3 0 0 0 3 3a2 2 0 0 1 2 2c0 1.1.9 2 2 2a2 2 0 0 0 2-2c0-1.1.9-2 2-2h3.17" /> <path d="M11 21.95V18a2 2 0 0 0-2-2a2 2 0 0 1-2-2v-1a2 2 0 0 0-2-2H2.05" /> <circle cx="12" cy="12" r="10" /> </svg> Earth Live</strong><input type="date" min="1900-01-01" max="2100-12-31" id="calendar" title="Local date"><small id="date" hidden></small><button id="side" title="Sun on the left, ecliptic north up"><svg class="sun" class="lucide lucide-sun" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="4" /> <path d="M12 2v2" /> <path d="M12 20v2" /> <path d="m4.93 4.93 1.41 1.41" /> <path d="m17.66 17.66 1.41 1.41" /> <path d="M2 12h2" /> <path d="M20 12h2" /> <path d="m6.34 17.66-1.41 1.41" /> <path d="m19.07 4.93-1.41 1.41" /> </svg> Sunlight</button><button id="free" title="Drag to explore Earth in real time"><svg class="globe" class="lucide lucide-globe" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <circle cx="12" cy="12" r="10" /> <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /> <path d="M2 12h20" /> </svg> Free spin</button><button id="sat"><svg class="satellite" class="lucide lucide-satellite" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M13 7 9 3 5 7l4 4" /> <path d="m17 11 4 4-4 4-4-4" /> <path d="m8 12 4 4 6-6-4-4Z" /> <path d="m16 8 3-3" /> <path d="M9 21a6 6 0 0 0-6-6" /> </svg> Satellite</button><button id="back"><svg class="earth" class="lucide lucide-earth" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M21.54 15H17a2 2 0 0 0-2 2v4.54" /> <path d="M7 3.34V5a3 3 0 0 0 3 3a2 2 0 0 1 2 2c0 1.1.9 2 2 2a2 2 0 0 0 2-2c0-1.1.9-2 2-2h3.17" /> <path d="M11 21.95V18a2 2 0 0 0-2-2a2 2 0 0 1-2-2v-1a2 2 0 0 0-2-2H2.05" /> <circle cx="12" cy="12" r="10" /> </svg> Globe</button><button id="time"></button><span id="state">Live</span><button id="full" title="Toggle fullscreen"><svg class="maximize" class="lucide lucide-maximize" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M8 3H5a2 2 0 0 0-2 2v3" /> <path d="M21 8V5a2 2 0 0 0-2-2h-3" /> <path d="M3 16v3a2 2 0 0 0 2 2h3" /> <path d="M16 21h3a2 2 0 0 0 2-2v-3" /> </svg></button></header>
+<nav><label id="lookup"><svg class="search" class="lucide lucide-search" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <circle cx="11" cy="11" r="8" /> <path d="m21 21-4.3-4.3" /> </svg><input id="query" type="search" placeholder="Search cities or regions" aria-label="Search cities or regions"></label><div id="cities"></div><small hidden id="empty">No cities found</small><button id="privacy" onclick="document.getElementById('info').showModal()">Location &amp; privacy</button></nav><dialog id="info"><form method="dialog"><button>Close ×</button></form><h2>Location &amp; privacy</h2><p>GeoJS estimates your region and time zone from your IP when this page opens. VPNs can change the result. The globe keeps no location history. Click the clock to use your device time.</p><p>Satellite view sends map tile requests to Esri. Imagery dates vary by area. City searches stay in your browser.</p><a href="index.html?geo=off">Reload without IP lookup</a> · <a href="https://www.geojs.io/privacy/" target="_blank" rel="noreferrer">GeoJS privacy</a></dialog>
+<aside id="card" hidden><button id="close" title="Close"><svg class="x" class="lucide lucide-x" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M18 6 6 18" /> <path d="m6 6 12 12" /> </svg></button><strong id="place"></strong><small id="coords"></small><div id="status"></div><div id="fact"></div><button id="view"><svg class="map" class="lucide lucide-map" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z" /> <path d="M15 5.764v15" /> <path d="M9 3.236v15" /> </svg> View satellite map</button></aside>
+<div id="tools"><button id="street" title="Zoom to street level"><svg class="scan" class="lucide lucide-scan" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /> </svg> Street</button><button id="cloud" title="Toggle clouds" class="on"><svg class="cloud" class="lucide lucide-cloud" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" /> </svg></button><button id="home" title="Recenter globe"><svg class="locate-fixed" class="lucide lucide-locate-fixed" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <line x1="2" x2="5" y1="12" y2="12" /> <line x1="19" x2="22" y1="12" y2="12" /> <line x1="12" x2="12" y1="2" y2="5" /> <line x1="12" x2="12" y1="19" y2="22" /> <circle cx="12" cy="12" r="7" /> <circle cx="12" cy="12" r="3" /> </svg></button><button id="plus" title="Zoom in"><svg class="plus" class="lucide lucide-plus" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M5 12h14" /> <path d="M12 5v14" /> </svg></button><button id="minus" title="Zoom out"><svg class="minus" class="lucide lucide-minus" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M5 12h14" /> </svg></button></div>
+<footer><button id="play" title="Play a day"><svg class="play" class="lucide lucide-play" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <polygon points="6 3 20 12 6 21 6 3" /> </svg></button><span id="read"></span><div id="rail"><input type="range" min="0" max="1440" id="range" aria-label="Local time"><div id="ticks"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div></div><button id="reset"><svg class="rotate-ccw" class="lucide lucide-rotate-ccw" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /> <path d="M3 3v5h5" /> </svg> Go live</button></footer>
+<script src="vendor.js"></script><script src="cities.js"></script>
+<script src="textures.js"></script><script src="app.js"></script></html>
